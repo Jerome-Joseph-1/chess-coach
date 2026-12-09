@@ -3,6 +3,7 @@ import { OPENING_LESSONS_IN_PATH, gamesUntilLesson, morePractice, sectionRows, u
 import { lessonInfo } from '../course/lessonInfo';
 import { isOpeningLessonId, type CourseFile } from '../course/types';
 import { gamesSinceLastLesson, useCourse } from '../course/useCourse';
+import { DeckList } from '../drill/DeckList';
 import { VariationsMet } from '../opening/VariationsMet';
 import { getLessons, getSettings } from '../progress/store';
 import { TabBar } from '../ui/TabBar';
@@ -139,6 +140,7 @@ export function Course() {
         <OpeningSwitch value={opening} onChange={setOpening} />
         {rows && <Lessons key={opening} rows={rows} opening={opening} course={course ?? null} />}
         {rows && !OPENING_LESSONS_IN_PATH && <OpeningLessons key={opening} opening={opening} course={course ?? null} />}
+        <DeckList key={`decks-${opening}`} opening={opening} />
         <VariationsMet opening={opening} />
       </div>
       <TabBar current="course" />

@@ -29,6 +29,15 @@ Once a deck is at 90% right on the first try, the next move number's deck opens.
 
 Interactive demo: the "Opening Drills — demo" canvas, whose positions and reasons were graded with Stockfish 16 at depth 14.
 
+**Built.** The decks are in the app on the Course tab (one list per opening). They use the lesson screen's frame, board and coach bubble. To rebuild the deck files after the coach's lines change:
+
+```
+npx vite-node scripts/export-deck-tree.ts
+cd pipeline && STOCKFISH=/usr/games/stockfish python decks.py
+```
+
+This writes `public/content/decks/<opening>.json`, about 95 KB gzipped each. Grading takes about 20 minutes on 4 cores.
+
 ## What exists to build on
 
 | Need | Already in the app |

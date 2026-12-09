@@ -24,7 +24,7 @@ interface PageProps {
 }
 
 /** A lesson page without the board: its content scrolls over the dock, which holds the way on. */
-function Page({ label, action, secondary, children }: PageProps) {
+export function Page({ label, action, secondary, children }: PageProps) {
   return (
     <section class="lesson-page" aria-label={label}>
       <div class="lesson-scroll">{children}</div>

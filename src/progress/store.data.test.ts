@@ -274,3 +274,22 @@ describe('a game left before its end', () => {
     expect(store.hasPlayed()).toBe(false);
   });
 });
+
+describe('variation decks', () => {
+  it('keeps each card taught and when it is due, across a reload', async () => {
+    const store = await openStore();
+    store.recordDeckCard('caro-kann', 'move-3', 'card-a', { box: 1, due: noon(3) });
+    const reloaded = await openStore();
+    expect(reloaded.getDeck('caro-kann', 'move-3')).toEqual({ 'card-a': { box: 1, due: noon(3) } });
+    expect(reloaded.getDeck('italian', 'move-3')).toEqual({});
+  });
+
+  it('drops deck entries that cannot be read', async () => {
+    storage.setItem(
+      'cc.progress.v1',
+      JSON.stringify({ v: 1, decks: { 'caro-kann/move-3': { ok: { box: 2, due: 5 }, bad: { box: 'x' } }, 'not a key': {} } }),
+    );
+    const store = await openStore();
+    expect(store.getDeck('caro-kann', 'move-3')).toEqual({ ok: { box: 2, due: 5 } });
+  });
+});

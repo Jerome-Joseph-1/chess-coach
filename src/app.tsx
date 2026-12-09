@@ -1,6 +1,7 @@
 import { OPENINGS } from './content/catalog';
 import type { Level, OpeningId } from './content/types';
 import { LessonScreen } from './course/lesson/LessonScreen';
+import { DeckScreen } from './drill/DeckScreen';
 import { PracticeReview } from './course/lesson/PracticeReview';
 import { setOf } from './course/select';
 import { isLessonOf } from './course/types';
@@ -42,6 +43,8 @@ export function App() {
   if (lesson && isOpeningId(lesson[1]) && isLessonOf(lesson[1], lesson[2])) {
     return <LessonScreen key={route} opening={lesson[1]} unit={lesson[2]} more={new URLSearchParams(query).has('more')} />;
   }
+  const deck = path.match(/^\/deck\/([a-z-]+)\/([a-z\d-]+)$/);
+  if (deck && isOpeningId(deck[1])) return <DeckScreen key={route} opening={deck[1]} deck={deck[2]} />;
   switch (path) {
     case '/course':
       return <Course />;

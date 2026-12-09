@@ -1,5 +1,5 @@
 import type { CourseFile, PositionRef } from '../course/types';
-import { CONTENT_URL, courseUrl, gameUrl, setKey } from './loader';
+import { CONTENT_URL, courseUrl, decksUrl, gameUrl, setKey } from './loader';
 import type { Level, OpeningId, SetIndex } from './types';
 
 // The service worker's runtime cache uses this name, so both read the same files.
@@ -39,6 +39,8 @@ export async function downloadSet(opening: OpeningId, level: Level, onProgress: 
   const cache = await caches.open(CACHE_NAME);
   const index: SetIndex = await (await fetchInto(cache, indexUrl(opening, level))).json();
   const course = await fetchCourse(cache, opening, level);
+  const decks = await fetch(decksUrl(opening));
+  if (decks.ok) await cache.put(decksUrl(opening), decks);
   const games = index.games.map((g) => gameUrl(opening, level, g.id));
   const urls = [...new Set([...games, ...(course ? courseGameUrls(course) : [])])];
   let done = 0;

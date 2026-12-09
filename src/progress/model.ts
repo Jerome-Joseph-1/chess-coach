@@ -2,6 +2,7 @@ import { LEVELS, OPENINGS } from '../content/catalog';
 import { LESSON_IDS, type DrillResult, type LessonPlace, type LessonRecord, type Lessons } from '../course/types';
 import type { AskedMoment, Depth, GameSummary, Kind, Level, MomentResult, OpeningId, ReviewItem, Settings, StepOutcome, UnfinishedGame } from '../content/types';
 import { DEPTHS, type DepthState, type WindowEntry } from './depth';
+import type { CardRecord, DeckRecord } from '../drill/session';
 import { BOXES } from './srs';
 import { isRecord } from './storage';
 
@@ -43,6 +44,8 @@ export interface Progress {
   notesSeen: Record<string, number>;
   /** The game of each opening the user left before its end. */
   unfinished: Partial<Record<OpeningId, UnfinishedGame>>;
+  /** Variation decks: each card taught, and when it is asked next, by deck key ("caro-kann/move-3") and card id. */
+  decks: Record<string, DeckRecord>;
 }
 
 export interface LastGame {
@@ -75,6 +78,7 @@ export function emptyProgress(): Progress {
     lessons: {},
     notesSeen: {},
     unfinished: {},
+    decks: {},
   };
 }
 
@@ -327,5 +331,28 @@ export function readProgress(raw: Record<string, unknown> | null): Progress | nu
     lessons: parseLessonsByOpening(raw.lessons),
     notesSeen: parseCounts(raw.notesSeen),
     unfinished: parseUnfinishedByOpening(raw.unfinished),
+    decks: parseDecks(raw.decks),
   };
+}
+
+function parseCardRecord(raw: unknown): CardRecord | null {
+  if (!isRecord(raw) || !isNumber(raw.box) || !isNumber(raw.due)) return null;
+  return { box: Math.max(0, Math.round(raw.box)), due: raw.due };
+}
+
+const DECK_KEY_FORMAT = /^[a-z-]+\/[a-z0-9-]+$/;
+
+function parseDecks(raw: unknown): Record<string, DeckRecord> {
+  if (!isRecord(raw)) return {};
+  const decks: Record<string, DeckRecord> = {};
+  for (const [key, cards] of Object.entries(raw)) {
+    if (!DECK_KEY_FORMAT.test(key) || !isRecord(cards)) continue;
+    const record: DeckRecord = {};
+    for (const [id, card] of Object.entries(cards)) {
+      const parsed = parseCardRecord(card);
+      if (parsed) record[id] = parsed;
+    }
+    decks[key] = record;
+  }
+  return decks;
 }
