@@ -21,6 +21,6 @@ export function useOpening(): [OpeningId, (opening: OpeningId) => void] {
 }
 
 /** Italian Game White | Caro-Kann Black: picks the opening the screen below is about. */
-export function OpeningSwitch({ value, onChange }: { value: OpeningId; onChange: (opening: OpeningId) => void }) {
+export function OpeningSwitch({ value, onChange }: { value: OpeningId | null; onChange: (opening: OpeningId) => void }) {
   return <Segmented label="Opening" options={OPTIONS} value={value} onChange={onChange} />;
 }

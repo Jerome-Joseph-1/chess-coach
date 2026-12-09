@@ -84,3 +84,9 @@
   color: var(--text-muted);
   font: var(--text-caption);
 }
+
+/* The course openings, then the openings learnt from decks alone, close together like one switch. */
+.opening-switches {
+  display: grid;
+  gap: 8px;
+}

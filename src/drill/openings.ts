@@ -5,22 +5,34 @@ import { OPENING_SHORT } from '../screens/shared/labels';
 export type DeckOpeningId = OpeningId | 'najdorf' | 'queens-gambit';
 
 /** Openings learnt from decks alone, listed on the Course tab under the course opening of the same side. */
-const DECK_ONLY: { id: Exclude<DeckOpeningId, OpeningId>; name: string; side: Side; with: OpeningId; about: string }[] = [
-  {
-    id: 'najdorf',
-    name: 'Sicilian Najdorf',
-    side: 'b',
-    with: 'caro-kann',
-    about: 'A sharp answer to 1.e4: 1...c5 and 5...a6, against every reply.',
-  },
+export const DECK_ONLY: {
+  id: Exclude<DeckOpeningId, OpeningId>;
+  name: string;
+  /** The name the opening switch uses. */
+  short: string;
+  side: Side;
+  with: OpeningId;
+  about: string;
+}[] = [
   {
     id: 'queens-gambit',
     name: "Queen's Gambit",
+    short: "Queen's Gambit",
     side: 'w',
     with: 'italian',
     about: '1.d4 and 2.c4, against every defence Black picks.',
   },
+  {
+    id: 'najdorf',
+    name: 'Sicilian Najdorf',
+    short: 'Najdorf',
+    side: 'b',
+    with: 'caro-kann',
+    about: 'A sharp answer to 1.e4: 1...c5 and 5...a6, against every reply.',
+  },
 ];
+
+export const isDeckOnly = (id: DeckOpeningId): id is Exclude<DeckOpeningId, OpeningId> => DECK_ONLY.some((o) => o.id === id);
 
 export function isDeckOpeningId(value: string): value is DeckOpeningId {
   return value in OPENING_SHORT || DECK_ONLY.some((o) => o.id === value);

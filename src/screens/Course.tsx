@@ -4,7 +4,9 @@ import { lessonInfo } from '../course/lessonInfo';
 import { isOpeningLessonId, type CourseFile } from '../course/types';
 import { gamesSinceLastLesson, useCourse } from '../course/useCourse';
 import { DeckList } from '../drill/DeckList';
-import { deckOnlyWith } from '../drill/openings';
+import { useState } from 'preact/hooks';
+import { DECK_ONLY } from '../drill/openings';
+import { Segmented } from './shared/Segmented';
 import { VariationsMet } from '../opening/VariationsMet';
 import { getLessons, getSettings } from '../progress/store';
 import { TabBar } from '../ui/TabBar';
@@ -126,8 +128,25 @@ function OpeningLessons({ opening, course }: { opening: OpeningId; course: Cours
   );
 }
 
+type DeckOnlyId = (typeof DECK_ONLY)[number]['id'];
+
+const DECK_ONLY_OPTIONS = DECK_ONLY.map((o) => ({ value: o.id, label: o.short, hint: o.side === 'w' ? 'White' : 'Black' }));
+
+// The opening learnt from decks alone that was picked this session, if one is: the Course tab opens on it again.
+let chosenDeckOnly: DeckOnlyId | null = null;
+
 export function Course() {
   const [opening, setOpening] = useOpening();
+  const [deckOnly, setDeckOnly] = useState<DeckOnlyId | null>(chosenDeckOnly);
+  const pickCourse = (next: OpeningId) => {
+    chosenDeckOnly = null;
+    setDeckOnly(null);
+    setOpening(next);
+  };
+  const pickDeckOnly = (next: DeckOnlyId) => {
+    chosenDeckOnly = next;
+    setDeckOnly(next);
+  };
   const course = useCourse(opening, getSettings().levels[opening]);
   const lessons = getLessons(opening);
   const rows = course === undefined ? null : unitRows(course, lessons);
@@ -135,17 +154,27 @@ export function Course() {
     <main class="screen screen--tabs">
       <header class="large-head">
         <h1 class="large-title">Course</h1>
-        <p class="large-sub">{introLine(rows, gamesUntilLesson(lessons, gamesSinceLastLesson(opening)))}</p>
+        <p class="large-sub">
+          {deckOnly
+            ? DECK_ONLY.find((o) => o.id === deckOnly)!.about
+            : introLine(rows, gamesUntilLesson(lessons, gamesSinceLastLesson(opening)))}
+        </p>
       </header>
       <div class="stack">
-        <OpeningSwitch value={opening} onChange={setOpening} />
-        {rows && <Lessons key={opening} rows={rows} opening={opening} course={course ?? null} />}
-        {rows && !OPENING_LESSONS_IN_PATH && <OpeningLessons key={opening} opening={opening} course={course ?? null} />}
-        <DeckList key={`decks-${opening}`} opening={opening} />
-        {deckOnlyWith(opening).map((o) => (
-          <DeckList key={`decks-${o.id}`} opening={o.id} about={o.about} />
-        ))}
-        <VariationsMet opening={opening} />
+        <div class="opening-switches">
+          <OpeningSwitch value={deckOnly ? null : opening} onChange={pickCourse} />
+          <Segmented label="More openings" options={DECK_ONLY_OPTIONS} value={deckOnly} onChange={pickDeckOnly} />
+        </div>
+        {deckOnly ? (
+          <DeckList key={`decks-${deckOnly}`} opening={deckOnly} />
+        ) : (
+          <>
+            {rows && <Lessons key={opening} rows={rows} opening={opening} course={course ?? null} />}
+            {rows && !OPENING_LESSONS_IN_PATH && <OpeningLessons key={opening} opening={opening} course={course ?? null} />}
+            <DeckList key={`decks-${opening}`} opening={opening} />
+            <VariationsMet opening={opening} />
+          </>
+        )}
       </div>
       <TabBar current="course" />
     </main>

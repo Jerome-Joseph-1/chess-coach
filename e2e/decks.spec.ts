@@ -90,3 +90,12 @@ test('Show me gives the move away and puts the card back in the deck', async ({ 
   await expect(page.getByText('Once more')).toBeVisible({ timeout: 10_000 });
   await expect(bubble(page)).toContainText('They played 3...Bc5');
 });
+
+test('the openings learnt from decks alone have their own row on the Course tab', async ({ page }) => {
+  await page.goto('./#/course');
+  await page.getByRole('group', { name: 'More openings' }).getByRole('button', { name: /Najdorf/ }).click();
+  await expect(page.getByRole('heading', { name: 'Sicilian Najdorf variation decks' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Italian Game lessons/i })).toHaveCount(0);
+  await page.getByRole('group', { name: 'Opening' }).getByRole('button', { name: /Italian/ }).click();
+  await expect(page.getByRole('heading', { name: 'Italian Game variation decks' })).toBeVisible();
+});
