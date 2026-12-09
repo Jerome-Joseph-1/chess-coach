@@ -84,3 +84,25 @@ Steps 1–5 give a usable single-move drill. Step 6 adds the two-move puzzles yo
 - Stage 2 at 1200, stage 3 at 1500
 - Fine = within 0.3 pawns
 - Five tabs rather than putting Drill inside Course
+
+## More openings: two for White, two for Black
+
+| Side | Opening | Why this one | What it covers |
+|---|---|---|---|
+| White | **Ruy Lopez** (1.e4 e5 2.Nf3 Nc6 3.Bb5) | Starts like the Italian, so the first three moves are already learned; it's the main alternative to 3.Bc4 | 1...e5 2...Nc6 |
+| White | **Queen's Gambit** (1.d4 d5 2.c4) | Your 1.d4 opening, for games that are about the centre rather than the attack on f7 | 1...d5, with the London setup as the answer to 1...Nf6 sidelines |
+| Black | **King's Indian Defence** (…Nf6, …g6, …Bg7, …d6, …O-O) | One setup against almost anything: 1.d4, 1.c4, 1.Nf3, 1.g3. Against 1.e4 the same setup is the Pirc. Many lines: Classical, Sämisch, Four Pawns, Fianchetto, Averbakh | everything except 1.e4 (and 1.e4 through the Pirc) |
+| Black | **Sicilian Najdorf** (1.e4 c5 … 5...a6) | The sharpest answer to 1.e4, with a huge number of lines, so it's what drills are for: 6.Be3, 6.Bg5, 6.Be2, 6.Bc4, 6.h3, plus the Alapin and the other anti-Sicilians | 1.e4 |
+
+That leaves Black two answers to 1.e4 (Caro-Kann for solid games, Najdorf for sharp ones) and one setup for everything else.
+
+### These openings are too big to write by hand
+
+Today's coach tree (`notes.ts`) is hand-written: 38 families and about 500 positions. The Najdorf and the King's Indian come to thousands. So the trees are built by the pipeline, and a person writes only the plans:
+
+1. **Lines from games.** The pipeline reads a game database (Lichess games around the target ratings, plus master games for the main lines). It keeps each opponent move that is played at least about 3% of the time, up to move 10–12. That frequency also says how often a card comes up: common replies first.
+2. **Our moves from the engine.** In each position where it's your move, the repertoire move is graded by Stockfish at depth 20, as the pipeline already does for the lessons. A tree move the engine rates badly is dropped; the Blackburne Shilling position in today's tree holds the trap move 4.Nxe5 as well as the good ones. If the engine prefers a move nobody plays, the position is flagged for review.
+3. **Reasons.** A template plus the engine explains the right move's idea and each common wrong move's refutation, worked out ahead of time, so the app works offline. Each family's plan, a few sentences each, is written and checked by a person, as for the Italian and Caro-Kann today.
+4. **Catalog.** `OPENINGS` gains `ruy-lopez`, `queens-gambit`, `kings-indian` and `najdorf`. Bands are set per opening (the Najdorf starts at move 5), and the drill screen gets the existing opening switch.
+
+Order: build the drill on the two existing openings first (steps 1–6 above). Then the tree-building pipeline, then the four openings, one at a time: King's Indian, Najdorf, Ruy Lopez, Queen's Gambit.
