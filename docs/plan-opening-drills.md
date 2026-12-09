@@ -1,8 +1,25 @@
 # Plan: Opening Drills
 
-Fast drills on an opening: you see a position, you play your move, and you're told at once whether it was right and why.
-You start with single-move cards, one move number at a time. Spaced repetition brings each card back.
-Once your opening rating is high enough, the drills become two-move puzzles.
+Fast, card-style drills on an opening. **A deck is one move number. Each card in it is a different reply by the opponent, and the right move changes with that reply.**
+
+Example, Caro-Kann move 3:
+
+| They played | You play |
+|---|---|
+| 3.Nc3 | 3...dxe4 |
+| 3.e5 | 3...Bf5 |
+| 3.exd5 | 3...cxd5 |
+| 3.f3 | 3...e6 |
+| 3.d3 (after 2.Nf3) | 3...Bg4 |
+| 3.Nd2 (after 2.d3) | 3...e5 |
+
+The cards are dealt shuffled and at speed:
+- **Right:** the card flies away and the next variation is already underneath. A one-line reason stays on screen.
+- **Wrong:** the card shakes, and Stockfish's refutation of your move is shown. If your move is right in a different variation, it says so: *"…is the move against 3.e5. Against 3.Nc3 it…"* Then the right move and its reason, and the card goes back into the deck four cards later.
+
+Once a deck is at 90% right on the first try, the next move number's deck opens. Missed cards come back the next day, then spaced out over the following days.
+
+Interactive demo: the "Opening Drills — demo" canvas, whose positions and reasons were graded with Stockfish 17 at depth 14.
 
 ## What exists to build on
 
@@ -27,7 +44,7 @@ Positions in the tree where it is your move:
    - Any move the tree gives for that position counts as right. 56 Italian and 58 Caro-Kann positions have more than one.
    - A move Stockfish rates within 0.3 pawns of the best is marked *fine, but not our line*: it isn't counted as a miss, and the card shows the tree's move.
    - Anything else is wrong.
-3. **The ladder groups move numbers into bands**, because moves 1–3 give only one card each:
+3. **Decks by move number** replace bands of moves. Very early moves where only one position exists (Italian moves 1–3) are folded into the first deck that has variety. *(The earlier band plan, kept for reference:)* the ladder groups move numbers into bands, because moves 1–3 give only one card each:
    - Band A: moves 1–4
    - Band B: move 5
    - Band C: move 6
@@ -44,7 +61,7 @@ Positions in the tree where it is your move:
    - Each card has a rating: 700 + 100 × move number, +150 if the position holds a known trap or bait move from `traps.json`.
    - After each answer: Elo update with expected = 1/(1+10^((card − you)/400)). K = 32 for your first 100 answers, then 16. Right = 1, wrong = 0, *fine* = 0.5.
    - You see the rating after every session. It moves only with first answers, not repeats within a session.
-6. **Stages by rating**:
+6. **Stages by rating** (after the decks; two-move cards come later, with the same deck format):
    - **Stage 1, single move.** From 800.
    - **Stage 2, two moves.** From **1200**, and only once bands A–B are learned. You play your move, the opponent replies down a branch of the tree, then you play again; both moves must be right. Single-move reviews still come up.
    - **Stage 3, whole line.** From **1500**. You play a line to its end and the opponent varies each time.
