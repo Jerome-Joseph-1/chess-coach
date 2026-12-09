@@ -19,7 +19,7 @@ The cards are dealt shuffled and at speed:
 
 Once a deck is at 90% right on the first try, the next move number's deck opens. Missed cards come back the next day, then spaced out over the following days.
 
-Interactive demo: the "Opening Drills — demo" canvas, whose positions and reasons were graded with Stockfish 17 at depth 14.
+Interactive demo: the "Opening Drills — demo" canvas, whose positions and reasons were graded with Stockfish 16 at depth 14.
 
 ## What exists to build on
 
