@@ -54,6 +54,8 @@ class Repertoire:
     per_move: int = 150
     # The course's moves by position (EPD -> {san: note}, the repertoire move first), for the openings with a course.
     course: dict[str, dict[str, str | None]] = field(default_factory=dict)
+    # The course's own positions: each is a card whether or not masters reach it, since club players do.
+    course_nodes: list[dict] = field(default_factory=list)
 
 
 def epd_of(board: chess.Board) -> str:
@@ -65,7 +67,11 @@ def course_repertoire(opening: str, start: list[str], last_move: int, wide_until
     entry = json.loads(COURSE_TREE.read_text())[opening]
     course = {" ".join(n["fen"].split(" ")[:4]): n["moves"] for n in entry["nodes"]}
     side = chess.WHITE if entry["side"] == "w" else chess.BLACK
-    return Repertoire(side=side, start=start, fixed={}, last_move=last_move, share=0.01, min_games=10, wide_until=wide_until, course=course)
+    # Club lines the masters rarely play thin out fast in their games: rarer replies are kept than for the others.
+    return Repertoire(
+        side=side, start=start, fixed={}, last_move=last_move, share=0.005, min_games=3, wide_until=wide_until,
+        course=course, course_nodes=entry["nodes"],
+    )
 
 
 REPERTOIRES = {
@@ -241,6 +247,13 @@ def build(opening: str, rep: Repertoire, explorer: Explorer) -> list[dict]:
         for san, share in replies.items():
             reply_name = ((by_san.get(san) or {}).get("opening") or {}).get("name") or name
             heapq.heappush(heap, (-weight * share, next(order), sans + [san], reply_name))
+    for node in rep.course_nodes:
+        line = node["line"]
+        if len(line) <= len(rep.start) or line[: len(rep.start)] != rep.start:
+            continue
+        board = chess.Board(node["fen"])
+        if user_move_no(board) <= rep.last_move:
+            nodes.setdefault(epd_of(board), node)
     return list(nodes.values())
 
 

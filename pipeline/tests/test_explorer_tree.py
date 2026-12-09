@@ -73,3 +73,13 @@ def test_the_course_move_and_its_notes_come_from_the_position():
     )
     nodes = nodes_by_line(build("test", rep, FakeExplorer()))
     assert nodes["e4 c5 Nf3"]["moves"] == {"Nc6": "2...Nc6 develops.", "d6": "2...d6 is the other main move."}
+
+
+def test_the_course_positions_are_cards_even_where_masters_never_go():
+    board = chess.Board()
+    for san in ["e4", "c5", "b3"]:
+        board.push_san(san)
+    node = {"line": ["e4", "c5", "b3"], "fen": board.fen(), "name": "Sicilian", "moves": {"Nc6": "2...Nc6 develops."}}
+    rep = Repertoire(side=chess.BLACK, start=["e4"], fixed={"e4": "c5"}, last_move=2, share=0.05, min_games=10, wide_until=1, course_nodes=[node])
+    nodes = nodes_by_line(build("test", rep, FakeExplorer()))
+    assert nodes["e4 c5 b3"] is node
