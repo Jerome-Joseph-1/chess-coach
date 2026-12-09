@@ -1,0 +1,45 @@
+import chess
+
+from explorer_tree import Repertoire, build
+
+
+def entry(san, uci, games, name=None):
+    return {"san": san, "uci": uci, "white": games, "draws": 0, "black": 0, "opening": {"name": name} if name else None}
+
+
+class FakeExplorer:
+    """Masters counts after 1.e4: Black's moves, then White's replies to 1...c5."""
+
+    DATA = {
+        "e2e4": [entry("c5", "c7c5", 900, "Sicilian Defense"), entry("e5", "e7e5", 100)],
+        "e2e4,c7c5": [entry("Nf3", "g1f3", 800), entry("Nc3", "b1c3", 150), entry("b3", "b2b3", 2)],
+        "e2e4,c7c5,g1f3": [entry("Nc6", "b8c6", 500), entry("d6", "d7d6", 400)],
+        "e2e4,c7c5,b1c3": [entry("Nc6", "b8c6", 100)],
+    }
+
+    def moves(self, ucis):
+        moves = self.DATA.get(",".join(ucis), [])
+        return {"white": sum(m["white"] for m in moves), "draws": 0, "black": 0, "moves": moves}
+
+
+REP = Repertoire(side=chess.BLACK, start=["e4"], fixed={"e4": "c5", "e4 c5 Nf3": "d6"}, last_move=2, share=0.05, min_games=10, wide_until=1)
+
+
+def nodes_by_line(nodes):
+    return {" ".join(n["line"]): n for n in nodes}
+
+
+def test_the_user_plays_the_fixed_move_else_the_masters_favourite(monkeypatch):
+    monkeypatch.setattr("explorer_tree.NOTES", {"test": {"e4 c5 Nf3 d6": "2...d6 keeps the knight off e5."}})
+    nodes = nodes_by_line(build("test", REP, FakeExplorer()))
+    assert nodes["e4"]["moves"] == {"c5": None}
+    assert nodes["e4 c5 Nf3"]["moves"] == {"d6": "2...d6 keeps the knight off e5."}
+    assert nodes["e4 c5 Nc3"]["moves"] == {"Nc6": None}
+
+
+def test_rare_replies_are_dropped_and_the_tree_stops_at_the_last_move(monkeypatch):
+    monkeypatch.setattr("explorer_tree.NOTES", {"test": {}})
+    nodes = nodes_by_line(build("test", REP, FakeExplorer()))
+    assert "e4 c5 b3" not in nodes  # 2 games of 952 is under the 5% share
+    assert set(nodes) == {"e4", "e4 c5 Nf3", "e4 c5 Nc3"}
+    assert nodes["e4 c5 Nf3"]["name"] == "Sicilian Defense"

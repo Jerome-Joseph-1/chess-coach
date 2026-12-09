@@ -1,6 +1,7 @@
 import { setKey } from '../content/loader';
 import type { DrillResult, LessonId, LessonPlace, LessonRecord, Lessons } from '../course/types';
 import type { CardRecord, DeckRecord } from '../drill/session';
+import type { DeckOpeningId } from '../drill/openings';
 import type { Depth, GameSummary, Level, MomentResult, OpeningId, ReviewItem, UnfinishedGame } from '../content/types';
 import { createBackup, parseBackup } from './backup';
 import { dayKey, daysBetween } from './days';
@@ -197,16 +198,16 @@ function lessonRecord(opening: OpeningId, lesson: LessonId): LessonRecord {
   return (byLesson[lesson] ??= { drills: [] });
 }
 
-export function deckKey(opening: OpeningId, deck: string): string {
+export function deckKey(opening: DeckOpeningId, deck: string): string {
   return `${opening}/${deck}`;
 }
 
 /** Each card of a variation deck the user has been taught, and when it is asked next. */
-export function getDeck(opening: OpeningId, deck: string): DeckRecord {
+export function getDeck(opening: DeckOpeningId, deck: string): DeckRecord {
   return state().decks[deckKey(opening, deck)] ?? {};
 }
 
-export function recordDeckCard(opening: OpeningId, deck: string, card: string, record: CardRecord): void {
+export function recordDeckCard(opening: DeckOpeningId, deck: string, card: string, record: CardRecord): void {
   (state().decks[deckKey(opening, deck)] ??= {})[card] = record;
   persist();
 }

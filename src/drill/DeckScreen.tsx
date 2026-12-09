@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Board } from '../board/Board';
 import type { BoardController } from '../board/types';
-import type { OpeningId, Side } from '../content/types';
+import type { Side } from '../content/types';
 import { Notice, Page } from '../course/lesson/Pages';
 import { CoachBubble } from '../pause/Coach';
 import { CrossFade } from '../pause/CrossFade';
@@ -15,7 +15,6 @@ import type { CoachTone } from '../pause/prompt';
 import { getDeck, getSettings, recordDeckCard } from '../progress/store';
 import { navigate } from '../router';
 import { MiniBoard } from '../screens/home/MiniBoard';
-import { OPENING_SHORT } from '../screens/shared/labels';
 import { Icon as ScreenIcon } from '../screens/shared/icons';
 import { answered, dealAgain, dealSession, taught, type Deal } from './session';
 import { bestMove, moveLabel, movesToAvoid, rightMoves, theirMove, variationName, whyRight, whyWrong } from './text';
@@ -23,6 +22,7 @@ import type { Deck, DeckCard, DeckMove } from './types';
 import { deckTitle, useDecks } from './useDecks';
 import '../screens/game.css';
 import '../course/lesson/lesson.css';
+import { deckOpeningName, type DeckOpeningId } from './openings';
 
 const back = () => navigate('/course');
 
@@ -35,7 +35,7 @@ type Answer =
   | { kind: 'shown' };
 
 export interface DeckScreenProps {
-  opening: OpeningId;
+  opening: DeckOpeningId;
   deck: string;
 }
 
@@ -44,10 +44,10 @@ export function DeckScreen({ opening, deck: deckId }: DeckScreenProps) {
   const file = useDecks(opening);
   const [round, setRound] = useState(0);
   const deck = file?.decks.find((d) => d.id === deckId);
-  if (file === undefined) return <Frame title={OPENING_SHORT[opening]} sub="" mode="ask" busy />;
+  if (file === undefined) return <Frame title={deckOpeningName(opening)} sub="" mode="ask" busy />;
   if (!file || !deck) {
     return (
-      <Frame title={OPENING_SHORT[opening]} sub="" mode="intro">
+      <Frame title={deckOpeningName(opening)} sub="" mode="intro">
         <Notice text="This deck could not be loaded. Check your connection, then try again." action={{ label: 'Back to the course', onClick: back }} />
       </Frame>
     );
@@ -101,7 +101,7 @@ interface Results {
 }
 
 interface DeckRunProps {
-  opening: OpeningId;
+  opening: DeckOpeningId;
   deck: Deck;
   side: Side;
   onAgain: () => void;
@@ -222,7 +222,7 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
     if (answer?.kind === 'learned') later();
   }, [answer]);
 
-  const deckName = `${OPENING_SHORT[opening]}: ${deckTitle(deck)}`;
+  const deckName = `${deckOpeningName(opening)}: ${deckTitle(deck)}`;
   if (done) {
     return (
       <Frame title={deckName} sub="Done" mode="summary">
@@ -338,7 +338,7 @@ function Coach({ deck, card, teach, answer }: { deck: Deck; card: DeckCard; teac
 }
 
 interface SummaryProps {
-  opening: OpeningId;
+  opening: DeckOpeningId;
   deck: Deck;
   side: Side;
   results: Results;

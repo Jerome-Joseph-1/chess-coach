@@ -4,6 +4,7 @@ import { lessonInfo } from '../course/lessonInfo';
 import { isOpeningLessonId, type CourseFile } from '../course/types';
 import { gamesSinceLastLesson, useCourse } from '../course/useCourse';
 import { DeckList } from '../drill/DeckList';
+import { deckOnlyWith } from '../drill/openings';
 import { VariationsMet } from '../opening/VariationsMet';
 import { getLessons, getSettings } from '../progress/store';
 import { TabBar } from '../ui/TabBar';
@@ -141,6 +142,9 @@ export function Course() {
         {rows && <Lessons key={opening} rows={rows} opening={opening} course={course ?? null} />}
         {rows && !OPENING_LESSONS_IN_PATH && <OpeningLessons key={opening} opening={opening} course={course ?? null} />}
         <DeckList key={`decks-${opening}`} opening={opening} />
+        {deckOnlyWith(opening).map((o) => (
+          <DeckList key={`decks-${o.id}`} opening={o.id} about={o.about} />
+        ))}
         <VariationsMet opening={opening} />
       </div>
       <TabBar current="course" />

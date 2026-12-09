@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { loadDecks } from '../content/loader';
-import type { OpeningId } from '../content/types';
 import type { Deck, DeckFile } from './types';
+import type { DeckOpeningId } from './openings';
 
 // Deck files read this session; a failed read is not kept, so it is tried again next time.
-const known = new Map<OpeningId, DeckFile | null>();
+const known = new Map<DeckOpeningId, DeckFile | null>();
 
-async function readDecks(opening: OpeningId): Promise<DeckFile | null> {
+async function readDecks(opening: DeckOpeningId): Promise<DeckFile | null> {
   try {
     const file = await loadDecks(opening);
     known.set(opening, file);
@@ -17,8 +17,8 @@ async function readDecks(opening: OpeningId): Promise<DeckFile | null> {
 }
 
 /** The opening's variation decks: undefined while they load, null when there are none or they cannot be read. */
-export function useDecks(opening: OpeningId): DeckFile | null | undefined {
-  const [read, setRead] = useState<{ opening: OpeningId; file: DeckFile | null } | null>(null);
+export function useDecks(opening: DeckOpeningId): DeckFile | null | undefined {
+  const [read, setRead] = useState<{ opening: DeckOpeningId; file: DeckFile | null } | null>(null);
   useEffect(() => {
     if (known.has(opening)) return;
     let current = true;
@@ -38,6 +38,6 @@ export function deckTitle(deck: Deck): string {
   return first === last ? `Move ${first}` : `Moves ${first}–${last}`;
 }
 
-export function deckPath(opening: OpeningId, deck: string): string {
+export function deckPath(opening: DeckOpeningId, deck: string): string {
   return `/deck/${opening}/${deck}`;
 }

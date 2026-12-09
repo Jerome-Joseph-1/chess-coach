@@ -1,5 +1,6 @@
 import type { CourseFile } from '../course/types';
 import type { DeckFile } from '../drill/types';
+import type { DeckOpeningId } from '../drill/openings';
 import type { Game, Level, OpeningId, SetIndex } from './types';
 
 export const CONTENT_URL = `${import.meta.env.BASE_URL}content/`;
@@ -34,11 +35,11 @@ export async function loadCourse(opening: OpeningId, level: Level): Promise<Cour
 }
 
 /** The opening's variation decks: one per move number, the same at every level. */
-export function decksUrl(opening: OpeningId): string {
+export function decksUrl(opening: DeckOpeningId): string {
   return `${CONTENT_URL}decks/${opening}.json`;
 }
 
-export async function loadDecks(opening: OpeningId): Promise<DeckFile | null> {
+export async function loadDecks(opening: DeckOpeningId): Promise<DeckFile | null> {
   const res = await fetch(decksUrl(opening));
   return res.ok ? res.json() : null;
 }
