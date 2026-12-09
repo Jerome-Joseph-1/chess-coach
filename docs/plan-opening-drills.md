@@ -13,7 +13,15 @@ Example, Caro-Kann move 3:
 | 3.d3 (after 2.Nf3) | 3...Bg4 |
 | 3.Nd2 (after 2.d3) | 3...e5 |
 
-The cards are dealt shuffled and at speed:
+**New variations are taught before they are tested.** The first time a card comes up it is marked NEW:
+- an arrow shows the best move, with why it is best (the coach's note);
+- below it, the one or two tempting moves not to play, with Stockfish's refutation. The move that is right in a *different* variation comes first: *"Not 3...Bg4: it's the move against 3.Nf3. Here it loses a piece for a pawn: 3...Bg4 4.Qxg4."*;
+- other good moves, if any;
+- you play the move yourself to lock it in.
+
+New cards come three at a time: three are taught, then those three are quizzed, shuffled. Cards you have learned before are mixed in as quiz cards. Next session, learned variations are quiz-only.
+
+Quiz cards are dealt shuffled and at speed:
 - **Right:** the card flies away and the next variation is already underneath. A one-line reason stays on screen.
 - **Wrong:** the card shakes, and Stockfish's refutation of your move is shown. If your move is right in a different variation, it says so: *"…is the move against 3.e5. Against 3.Nc3 it…"* Then the right move and its reason, and the card goes back into the deck four cards later.
 
