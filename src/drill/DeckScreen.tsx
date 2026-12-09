@@ -242,7 +242,8 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
     const setUp = async () => {
       board.clearArrows();
       board.clearHighlights();
-      if (badged.current) board.badge(badged.current, null);
+      // Every tick goes, not only the last one: the board starts each card clean.
+      board.clearBadges();
       badged.current = null;
       await board.setPosition(before(card), false);
       if (!current) return;

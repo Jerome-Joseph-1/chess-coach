@@ -48,6 +48,7 @@ class FakeBoard implements BoardController {
   }
   dim() {}
   badge() {}
+  clearBadges() {}
   arrow() {}
   clearArrows() {}
   burst() {}

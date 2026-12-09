@@ -54,6 +54,11 @@ export class SquareOverlay {
     this.badges.set(square, { kind, cell });
   }
 
+  clearBadges(): void {
+    for (const { cell } of this.badges.values()) cell.remove();
+    this.badges.clear();
+  }
+
   /** Green specks fly out of the square and fade; nothing under reduced motion. */
   burst(square: string): void {
     const now = performance.now();

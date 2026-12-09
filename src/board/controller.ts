@@ -186,6 +186,11 @@ export class CmBoardController implements BoardController {
     if (kind === 'good') this.overlay.burst(square);
   }
 
+  clearBadges(): void {
+    if (this.destroyed) return;
+    this.overlay.clearBadges();
+  }
+
   arrow(from: string, to: string, tone: ArrowTone): void {
     if (this.destroyed) return;
     this.removeArrows(from, to);
