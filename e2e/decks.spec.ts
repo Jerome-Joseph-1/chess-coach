@@ -50,12 +50,17 @@ test('teaches each new reply, then asks them: right, wrong with why, and the mis
   await tapSquares(page, 'f3', 'd4');
   await expect(bubble(page)).toContainText('Learned');
 
-  // Asked: right, then wrong.
+  // Asked: right, then wrong. The board keeps its size from card to card, and no tick stays from the last answer.
   await expect(bubble(page)).toContainText('They played 3...Bc5', { timeout: 10_000 });
   await expect(page.getByText('1 of 2')).toBeVisible();
+  await expect(page.locator('.board-overlay .overlay-badge')).toHaveCount(0);
+  const boardWidth = () => page.locator('.board-host').evaluate((el) => el.getBoundingClientRect().width);
+  const askWidth = await boardWidth();
   await tapSquares(page, 'c2', 'c3');
   await expect(bubble(page)).toContainText('Right');
+  expect(await boardWidth()).toBe(askWidth);
   await expect(bubble(page)).toContainText('They played 3...Nd4', { timeout: 10_000 });
+  await expect(page.locator('.board-overlay .overlay-badge')).toHaveCount(0);
   await tapSquares(page, 'f3', 'e5');
   await expect(bubble(page)).toContainText('Not this one');
   await expect(bubble(page)).toContainText('4.Nxe5?');
@@ -83,8 +88,13 @@ test('Show me gives the move away and puts the card back in the deck', async ({ 
   await page.getByRole('button', { name: 'Show me' }).click();
   await expect(bubble(page)).toContainText('Here it is');
   await expect(page.locator('.cm-chessboard .arrow-best')).toHaveCount(1);
-  await next(page).click();
+  // A second tap meant for Next lands where "Show me" will be: it must not give the next card away.
+  const spot = (await next(page).boundingBox())!;
+  await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
+  await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
   await expect(bubble(page)).toContainText('They played 3...Nd4');
+  await expect(page.getByText('Here it is')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Show me' })).toBeVisible();
   await tapSquares(page, 'f3', 'd4');
   await expect(bubble(page)).toContainText('Right');
   await expect(page.getByText('Once more')).toBeVisible({ timeout: 10_000 });

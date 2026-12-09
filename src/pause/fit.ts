@@ -24,10 +24,21 @@ function naturalHeight(content: HTMLElement): number {
 /**
  * Keeps the coach's panel whole under the board: each new stage starts at the top of the panel, and when the
  * content is taller than the room left, the board gives up the difference, down to its floor, before the panel
- * scrolls. Within a stage the board only ever shrinks, so it holds still while the coach talks.
+ * scrolls. Within a stage the board only ever shrinks, so it holds still while the coach talks; a screen that
+ * passes one `fitStage` for many stages keeps the board still across all of them.
  */
-export function useFitUnderBoard(scroller: RefObject<HTMLElement>, content: RefObject<HTMLElement>, stage: string | undefined): void {
+export function useFitUnderBoard(
+  scroller: RefObject<HTMLElement>,
+  content: RefObject<HTMLElement>,
+  stage: string | undefined,
+  /** When the board may grow back: each stage by default; a drill keeps one size for its whole run. */
+  fitStage: string | undefined = stage,
+): void {
   const fitted = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = 0;
+  }, [stage]);
 
   useLayoutEffect(() => {
     const panel = scroller.current;
@@ -36,7 +47,6 @@ export function useFitUnderBoard(scroller: RefObject<HTMLElement>, content: RefO
     fitted.current = frame ?? null;
     const board = frame?.querySelector<HTMLElement>('.board-host');
     if (!panel || !inner || !frame || !board) return;
-    panel.scrollTop = 0;
     let fit = Infinity;
     const measure = () => {
       // The panel takes what the board leaves, so the two together stay the same whatever size the board is.
@@ -51,7 +61,7 @@ export function useFitUnderBoard(scroller: RefObject<HTMLElement>, content: RefO
     observer.observe(inner);
     if (inner !== panel) observer.observe(panel);
     return () => observer.disconnect();
-  }, [stage]);
+  }, [fitStage]);
 
   useEffect(() => () => fitted.current?.style.removeProperty('--board-fit'), []);
 }

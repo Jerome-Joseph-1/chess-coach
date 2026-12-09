@@ -105,8 +105,10 @@ test('a unit without practice positions goes from the example straight to the su
   await continueButton(page).click();
 
   await expect(page.getByText('You will meet this pattern again in your next games.')).toBeVisible();
-  const saved = await storedLesson(page, 'traps');
-  expect(saved).toMatchObject({ learnedAt: expect.any(Number), doneAt: expect.any(Number), drills: [] });
+  // The summary is saved as done just after it shows.
+  await expect
+    .poll(() => storedLesson(page, 'traps'))
+    .toMatchObject({ learnedAt: expect.any(Number), doneAt: expect.any(Number), drills: [] });
 });
 
 test('a practice position solved with a hint comes back on Today and is asked again as practice', async ({ page }) => {

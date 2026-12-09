@@ -14,6 +14,8 @@ export interface SheetProps {
   footer?: ComponentChildren;
   /** A new stage grows or shrinks the panel smoothly to its new height, and starts at its top. */
   stage?: string;
+  /** When the board may grow back after shrinking for a tall panel; each stage unless given. */
+  fitStage?: string;
 }
 
 /** Keeps the panel's last height, so a change of stage can grow from it instead of jumping. */
@@ -44,10 +46,10 @@ export function leavePanel(el: HTMLElement | null, done: () => void): void {
 }
 
 /** The coach's panel under the board, in the flow so it can never cover the board, over the dock. */
-export function Sheet({ label, innerRef, children, footer, stage }: SheetProps) {
+export function Sheet({ label, innerRef, children, footer, stage, fitStage }: SheetProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   useGrowOnStage(innerRef, stage);
-  useFitUnderBoard(scrollRef, innerRef, stage);
+  useFitUnderBoard(scrollRef, innerRef, stage, fitStage ?? stage);
   return (
     <div class="pause-sheet" role="region" aria-label={label}>
       <div class="coach-scroll" ref={scrollRef}>

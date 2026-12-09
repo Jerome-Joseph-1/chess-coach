@@ -8,7 +8,7 @@ import { Notice, Page } from '../course/lesson/Pages';
 import { CoachBubble } from '../pause/Coach';
 import { CrossFade } from '../pause/CrossFade';
 import { DockButton } from '../pause/Dock';
-import { boardSize } from '../pause/fit';
+import { boardSize, type BoardSize } from '../pause/fit';
 import { Sheet } from '../pause/Sheet';
 import { Icon } from '../pause/steps/icons';
 import type { CoachTone } from '../pause/prompt';
@@ -29,6 +29,8 @@ const back = () => navigate('/course');
 /** How long a right answer stays before the next card, unless Next is pressed first. */
 const NEXT_MS = 1100;
 const QUICK_NEXT_MS = 600;
+// How long after a card is set up its "Show me" appears: longer than a double tap.
+const SHOW_ME_DELAY_MS = 500;
 
 type Answer =
   | { kind: 'learned' | 'right' | 'good' | 'wrong' | 'nudge'; move: DeckMove }
@@ -59,14 +61,16 @@ interface FrameProps {
   title: string;
   sub: string;
   mode: string;
+  /** The board's size; by mode unless given, as on the lesson screen. */
+  size?: BoardSize;
   busy?: boolean;
   children?: ComponentChildren;
 }
 
 /** The lesson's frame: the nav bar over the board and the coach, sized by mode as on the game screen. */
-function Frame({ title, sub, mode, busy = false, children }: FrameProps) {
+function Frame({ title, sub, mode, size, busy = false, children }: FrameProps) {
   return (
-    <main class="game lesson" data-mode={mode} data-size={boardSize(mode)}>
+    <main class="game lesson" data-mode={mode} data-size={size ?? boardSize(mode)}>
       <header class="game-top">
         <button class="game-back" type="button" aria-label="Back" onClick={back}>
           <Icon name="chevron-left" />
@@ -116,11 +120,28 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
   const [results, setResults] = useState<Results>({ first: {}, taught: [], missed: [] });
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const panel = useRef<HTMLDivElement>(null);
+  // The square the last answer's tick sits on, taken off when the next card is set up.
+  const badged = useRef<string | null>(null);
+  // The card whose "Show me" may be pressed: only once its position is in and a moment has passed, so a second tap
+  // meant for the last card's Next can't land on it.
+  const [showable, setShowable] = useState(-1);
+  const showTimer = useRef<ReturnType<typeof setTimeout>>();
   const done = at >= deals.length;
   const deal = deals[at];
   const card = deal ? cards.get(deal.card)! : null;
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      clearTimeout(showTimer.current);
+    },
+    [],
+  );
+
+  function tick(square: string) {
+    board?.badge(square, 'good');
+    badged.current = square;
+  }
 
   function next() {
     clearTimeout(timer.current);
@@ -172,7 +193,7 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
         }
         board.disableInput();
         board.clearArrows();
-        board.badge(to, 'good');
+        tick(to);
         recordDeckCard(opening, deck.id, card.id, taught(Date.now()));
         setResults((r) => ({ ...r, taught: [...r.taught, card.id] }));
         setAnswer({ kind: 'learned', move });
@@ -181,7 +202,7 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
       board.disableInput();
       score(card, move.grade !== 'wrong');
       if (move.grade === 'right') {
-        board.badge(to, 'good');
+        tick(to);
         board.burst(to);
         setAnswer({ kind: 'right', move });
         later();
@@ -201,6 +222,8 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
     const setUp = async () => {
       board.clearArrows();
       board.clearHighlights();
+      if (badged.current) board.badge(badged.current, null);
+      badged.current = null;
       await board.setPosition(before(card), false);
       if (!current) return;
       await board.playMove(card.lastUci);
@@ -210,6 +233,8 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
         board.arrow(best.uci.slice(0, 2), best.uci.slice(2, 4), 'best');
       }
       board.enableMoves(side, onMove);
+      clearTimeout(showTimer.current);
+      showTimer.current = setTimeout(() => current && setShowable(at), SHOW_ME_DELAY_MS);
     };
     void setUp();
     return () => {
@@ -236,7 +261,7 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
   const sub = deal.teach ? 'New variation' : deal.again ? 'Once more' : `${asked} of ${asks.length}`;
   const mode = answer || deal.teach ? 'answer' : 'ask';
   return (
-    <Frame title={deckName} sub={sub} mode={mode}>
+    <Frame title={deckName} sub={sub} mode={mode} size="compact">
       <div class="game-board">
         <Board fen={before(card!)} orientation={side} onReady={setBoard} />
       </div>
@@ -245,7 +270,8 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
           label="Coach"
           innerRef={panel}
           stage={`${at}:${answer?.kind ?? (deal.teach ? 'teach' : 'ask')}`}
-          footer={<Footer answer={answer} teach={!!deal.teach} onNext={next} onShow={showMe} />}
+          fitStage="deck"
+          footer={<Footer answer={answer} teach={!!deal.teach} showable={showable === at} onNext={next} onShow={showMe} />}
         >
           <Coach deck={deck} card={card!} teach={!!deal.teach} answer={answer} />
         </Sheet>
@@ -254,9 +280,18 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
   );
 }
 
-function Footer({ answer, teach, onNext, onShow }: { answer: Answer | null; teach: boolean; onNext: () => void; onShow: () => void }) {
+interface FooterProps {
+  answer: Answer | null;
+  teach: boolean;
+  /** False until the card's position is in, so a tap meant for the last Next never presses "Show me". */
+  showable: boolean;
+  onNext: () => void;
+  onShow: () => void;
+}
+
+function Footer({ answer, teach, showable, onNext, onShow }: FooterProps) {
   if (answer && answer.kind !== 'nudge') return <DockButton look="primary" wide nudge={answer.kind !== 'right'} label="Next" onClick={onNext} />;
-  if (teach) return null;
+  if (teach || !showable) return null;
   return <DockButton look="secondary" wide label="Show me" onClick={onShow} />;
 }
 
