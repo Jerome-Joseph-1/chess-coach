@@ -12,6 +12,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import heapq
+import itertools
 import json
 import time
 import urllib.parse
@@ -25,6 +27,10 @@ from deck_notes import NOTES
 
 EXPLORER = "https://explorer.lichess.ovh/masters"
 CACHE = Path(__file__).parent / "data" / "explorer-cache.json"
+# The course's own lines (scripts/export-deck-tree.ts): their moves are the repertoire of the openings with a course.
+COURSE_TREE = Path(__file__).parent / "data" / "deck-tree.json"
+# Between two fetches: the explorer answers about 40 a minute before it asks to wait.
+PAUSE_S = 1.2
 
 
 @dataclass
@@ -44,6 +50,22 @@ class Repertoire:
     wide_until: int = 3
     wide_share: float = 0.004
     extra: dict[str, list[str]] = field(default_factory=dict)
+    # The most cards a move number's deck takes: the positions reached most often in master games come first.
+    per_move: int = 150
+    # The course's moves by position (EPD -> {san: note}, the repertoire move first), for the openings with a course.
+    course: dict[str, dict[str, str | None]] = field(default_factory=dict)
+
+
+def epd_of(board: chess.Board) -> str:
+    return " ".join(board.fen().split(" ")[:4])
+
+
+def course_repertoire(opening: str, start: list[str], last_move: int, wide_until: int) -> Repertoire:
+    """A repertoire from the course's lines: its move where the course has the position, the masters' elsewhere."""
+    entry = json.loads(COURSE_TREE.read_text())[opening]
+    course = {" ".join(n["fen"].split(" ")[:4]): n["moves"] for n in entry["nodes"]}
+    side = chess.WHITE if entry["side"] == "w" else chess.BLACK
+    return Repertoire(side=side, start=start, fixed={}, last_move=last_move, share=0.01, min_games=10, wide_until=wide_until, course=course)
 
 
 REPERTOIRES = {
@@ -60,8 +82,8 @@ REPERTOIRES = {
             "e4 c5 d4 cxd4 c3": "Nf6",
         },
         last_move=10,
-        share=0.07,
-        min_games=60,
+        share=0.01,
+        min_games=10,
         wide_until=2,
         # Moves club players often try that the masters rarely play.
         extra={
@@ -91,11 +113,20 @@ REPERTOIRES = {
             "d4 Nf6 c4 e6 Nc3 Bb4": "Qc2",
         },
         last_move=8,
-        share=0.08,
-        min_games=60,
+        share=0.01,
+        min_games=10,
         wide_until=1,
         extra={"d4 d5 c4": ["Nc6", "e5"], "d4": ["e5"]},
     ),
+}
+
+
+# The openings with a course: built from its lines when run, so the course file is only read for them.
+COURSES = {
+    # From 3...: the course's 1...e5 2...Nc6 lines, then every Black third move and on.
+    "italian": lambda: course_repertoire("italian", ["e4", "e5", "Nf3", "Nc6", "Bc4"], last_move=8, wide_until=3),
+    # From 2.: every White second move after 1.e4 c6.
+    "caro-kann": lambda: course_repertoire("caro-kann", ["e4", "c6"], last_move=8, wide_until=2),
 }
 
 
@@ -123,7 +154,7 @@ class Explorer:
             if self.fetched % 10 == 0:
                 self.save()
             print(f"  {self.fetched} fetched: {key}", flush=True)
-            time.sleep(2)
+            time.sleep(PAUSE_S)
         return self.cache[key]
 
     def save(self) -> None:
@@ -136,60 +167,88 @@ def total(entry: dict) -> int:
 
 
 def build(opening: str, rep: Repertoire, explorer: Explorer) -> list[dict]:
-    nodes: dict[str, dict] = {}
-    names: dict[str, str] = {}
+    """Best first: the positions master games reach most often, until each move number's deck has `per_move` cards.
 
-    def walk(board: chess.Board, sans: list[str], name: str | None) -> None:
-        key = " ".join(sans)
-        # The user's next move number: after the opponent's move as White it is the next one.
-        next_move = board.fullmove_number + (1 if board.turn == chess.BLACK and rep.side == chess.WHITE else 0)
-        if next_move > rep.last_move:
-            return
-        data = explorer.moves([m.uci() for m in board.move_stack])
+    A position's weight is the share of the games from the start that reach it. Popping the heaviest first fills
+    every deck with the lines met most, and a deck that is full stops the lines through it from being fetched.
+    """
+    nodes: dict[str, dict] = {}
+    per_move: dict[int, int] = {}
+    order = itertools.count()
+    heap: list[tuple[float, int, list[str], str | None]] = []
+
+    def user_move_no(board: chess.Board) -> int:
+        """The number of the user's next move, from a position with either side to move."""
         if board.turn == rep.side:
-            san = rep.fixed.get(key)
+            return board.fullmove_number
+        return board.fullmove_number + (1 if rep.side == chess.WHITE else 0)
+
+    def play(sans: list[str]) -> chess.Board:
+        board = chess.Board()
+        for san in sans:
+            board.push_san(san)
+        return board
+
+    def our_move(board: chess.Board, key: str) -> tuple[str | None, dict[str, str | None], str | None]:
+        """The repertoire move, the notes for the position's moves, and the opening name after the move."""
+        course = rep.course.get(epd_of(board))
+        if course:
+            return next(iter(course)), dict(course), None
+        san = rep.fixed.get(key)
+        name = None
+        if san is None or not rep.course:
+            data = explorer.moves([m.uci() for m in board.move_stack])
             if san is None:
                 if not data["moves"]:
-                    return
+                    return None, {}, None
                 san = data["moves"][0]["san"]
-            epd = board.epd()
+            uci = board.parse_san(san).uci()
+            played = next((m for m in data["moves"] if m["uci"] == uci), None)
+            name = ((played or {}).get("opening") or {}).get("name")
+        return san, {san: NOTES.get(opening, {}).get(f"{key} {san}".strip())}, name
+
+    heapq.heappush(heap, (-1.0, next(order), list(rep.start), None))
+    while heap:
+        neg, _, sans, name = heapq.heappop(heap)
+        weight = -neg
+        board = play(sans)
+        key = " ".join(sans)
+        number = user_move_no(board)
+        if number > rep.last_move or per_move.get(number, 0) >= rep.per_move:
+            continue
+        if board.turn == rep.side:
+            epd = epd_of(board)
             if epd in nodes:  # another move order already reached it
-                return
-            nodes[epd] = {"line": list(sans), "fen": board.fen(), "name": name, "moves": {san: NOTES[opening].get(f"{key} {san}".strip())}}
-            move = board.parse_san(san)
-            played = next((m for m in data["moves"] if m["uci"] == move.uci()), None)
-            board.push(move)
-            walk(board, sans + [san], (played or {}).get("opening", {}) and played["opening"]["name"] or name)
-            board.pop()
-            return
+                continue
+            san, notes, after_name = our_move(board, key)
+            if san is None:
+                continue
+            nodes[epd] = {"line": list(sans), "fen": board.fen(), "name": name, "moves": notes}
+            per_move[number] = per_move.get(number, 0) + 1
+            heapq.heappush(heap, (-weight, next(order), sans + [san], after_name or name))
+            continue
+        data = explorer.moves([m.uci() for m in board.move_stack])
         games = total(data)
         wide = board.fullmove_number <= rep.wide_until
-        replies = [
-            m["san"]
+        by_san = {m["san"]: m for m in data["moves"]}
+        replies = {
+            m["san"]: total(m) / games
             for m in data["moves"]
             if total(m) >= (1 if wide else rep.min_games) and total(m) >= games * (rep.wide_share if wide else rep.share)
-        ]
+        }
         for san in rep.extra.get(key, []):
-            if san not in replies:
-                replies.append(san)
-        by_san = {m["san"]: m for m in data["moves"]}
-        for san in replies:
-            move = board.parse_san(san)
-            board.push(move)
-            opening_name = (by_san.get(san, {}).get("opening") or {}).get("name") or name
-            walk(board, sans + [san], opening_name)
-            board.pop()
-
-    board = chess.Board()
-    for san in rep.start:
-        board.push_san(san)
-    walk(board, list(rep.start), None)
+            replies.setdefault(san, max(replies.get(san, 0), rep.wide_share))
+        for san, share in replies.items():
+            reply_name = ((by_san.get(san) or {}).get("opening") or {}).get("name") or name
+            heapq.heappush(heap, (-weight * share, next(order), sans + [san], reply_name))
     return list(nodes.values())
 
 
 def renote(tree: dict) -> None:
     """Puts the notes of deck_notes.py on a built tree's moves, so notes can change without fetching again."""
     for opening, entry in tree.items():
+        if opening not in NOTES:  # the course's notes came with its moves
+            continue
         for node in entry["nodes"]:
             for san in node["moves"]:
                 node["moves"][san] = NOTES[opening].get(" ".join(node["line"] + [san]))
@@ -198,7 +257,7 @@ def renote(tree: dict) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data/explorer-tree.json")
-    ap.add_argument("--only", nargs="*", default=list(REPERTOIRES))
+    ap.add_argument("--only", nargs="*", default=[*REPERTOIRES, *COURSES])
     ap.add_argument("--renote", action="store_true", help="only put the current notes on the tree in --out")
     args = ap.parse_args()
     if args.renote:
@@ -211,7 +270,7 @@ def main() -> None:
     explorer = Explorer()
     tree = {}
     for opening in args.only:
-        rep = REPERTOIRES[opening]
+        rep = REPERTOIRES[opening] if opening in REPERTOIRES else COURSES[opening]()
         nodes = build(opening, rep, explorer)
         explorer.save()
         tree[opening] = {"side": "w" if rep.side == chess.WHITE else "b", "nodes": nodes}
