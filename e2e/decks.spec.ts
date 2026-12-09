@@ -21,8 +21,9 @@ const next = (page: Page) => page.getByRole('button', { name: 'Next', exact: tru
 
 test('the Course tab lists the opening\'s variation decks', async ({ page }) => {
   await page.goto('./#/course');
-  await expect(page.getByRole('heading', { name: 'Italian Game variation decks' })).toBeVisible();
-  const row = page.getByRole('link', { name: /Move 4/ });
+  const section = page.getByRole('region', { name: 'Italian Game variation decks' });
+  await expect(section).toBeVisible();
+  const row = section.getByRole('link', { name: /Move 4/ });
   await expect(row).toContainText('2 replies, 2 different answers');
   await expect(row).toContainText('New');
   await row.click();

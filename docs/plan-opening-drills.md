@@ -38,6 +38,16 @@ cd pipeline && STOCKFISH=/usr/games/stockfish python decks.py
 
 This writes `public/content/decks/<opening>.json`, about 95 KB gzipped each. Grading takes about 20 minutes on 4 cores.
 
+The Sicilian Najdorf (Black) and the Queen's Gambit (White) are decks only: their lines come from the Lichess masters database, not from `notes.ts`, and the Course tab lists them under the course opening of the same side. To rebuild them:
+
+```
+cd pipeline
+python explorer_tree.py --only najdorf --out data/najdorf-tree.json      # fetches, cached in data/explorer-cache.json
+STOCKFISH=/usr/games/stockfish python decks.py --tree data/najdorf-tree.json
+# after changing deck_notes.py: re-note the tree, then the deck file, without fetching or grading
+python explorer_tree.py --renote --out data/najdorf-tree.json && python decks.py --tree data/najdorf-tree.json --notes-only
+```
+
 ## What exists to build on
 
 | Need | Already in the app |

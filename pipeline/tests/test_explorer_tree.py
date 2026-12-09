@@ -43,3 +43,13 @@ def test_rare_replies_are_dropped_and_the_tree_stops_at_the_last_move(monkeypatc
     assert "e4 c5 b3" not in nodes  # 2 games of 952 is under the 5% share
     assert set(nodes) == {"e4", "e4 c5 Nf3", "e4 c5 Nc3"}
     assert nodes["e4 c5 Nf3"]["name"] == "Sicilian Defense"
+
+
+def test_renote_puts_the_current_notes_on_a_built_tree(monkeypatch):
+    from explorer_tree import renote
+
+    monkeypatch.setattr("explorer_tree.NOTES", {"test": {"e4 c5": "1...c5 fights for d4."}})
+    tree = {"test": {"side": "b", "nodes": [{"line": ["e4"], "moves": {"c5": None}}, {"line": ["e4", "c5", "Nf3"], "moves": {"d6": "old"}}]}}
+    renote(tree)
+    assert tree["test"]["nodes"][0]["moves"] == {"c5": "1...c5 fights for d4."}
+    assert tree["test"]["nodes"][1]["moves"] == {"d6": None}

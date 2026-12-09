@@ -64,7 +64,13 @@ REPERTOIRES = {
         min_games=60,
         wide_until=2,
         # Moves club players often try that the masters rarely play.
-        extra={"e4 c5": ["Bc4", "Qh5", "b4", "f4"], "e4 c5 Nf3 d6": ["Bc4"]},
+        extra={
+            "e4 c5": ["Bc4", "Qh5", "b4", "f4"],
+            "e4 c5 Nf3 d6": ["Bc4"],
+            "e4 c5 Nf3 d6 d4 cxd4": ["Qxd4"],
+            # The Najdorf's main 6th moves, each played in thousands of master games.
+            "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6": ["Bc4", "f3", "f4", "g3", "a4"],
+        },
     ),
     "queens-gambit": Repertoire(
         side=chess.WHITE,
@@ -181,11 +187,27 @@ def build(opening: str, rep: Repertoire, explorer: Explorer) -> list[dict]:
     return list(nodes.values())
 
 
+def renote(tree: dict) -> None:
+    """Puts the notes of deck_notes.py on a built tree's moves, so notes can change without fetching again."""
+    for opening, entry in tree.items():
+        for node in entry["nodes"]:
+            for san in node["moves"]:
+                node["moves"][san] = NOTES[opening].get(" ".join(node["line"] + [san]))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data/explorer-tree.json")
     ap.add_argument("--only", nargs="*", default=list(REPERTOIRES))
+    ap.add_argument("--renote", action="store_true", help="only put the current notes on the tree in --out")
     args = ap.parse_args()
+    if args.renote:
+        tree = json.loads(Path(args.out).read_text())
+        renote(tree)
+        Path(args.out).write_text(json.dumps(tree))
+        for opening, entry in tree.items():
+            print(f"{opening}: {sum(1 for n in entry['nodes'] for v in n['moves'].values() if v)} notes")
+        return
     explorer = Explorer()
     tree = {}
     for opening in args.only:
