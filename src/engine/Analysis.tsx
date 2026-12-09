@@ -28,6 +28,8 @@ export interface AnalysisProps {
   frozen?: boolean;
   /** Put the ways out in the dock, as buttons; otherwise they are quiet links under the rows. */
   docked?: boolean;
+  /** The engine's best line only, its first moves drawn as arrows, rather than its three best moves. */
+  single?: boolean;
   /** Called once the board has been sent back to the position it showed before the analysis opened. */
   onClose: () => void;
 }
@@ -51,6 +53,8 @@ const ENDINGS: Record<Ending, string> = {
 
 /** Moves of a tapped line played on the board: enough to see what it does. */
 const PREVIEW_PLIES = 8;
+/** Moves of the single line drawn as arrows: the move, the answer, and the move after. */
+const LINE_ARROWS = 3;
 
 type Status = 'idle' | 'loading' | 'thinking' | 'failed';
 
@@ -71,11 +75,17 @@ function drawArrows(board: BoardController, rows: Row[], lineMove: string | null
   for (const row of [...rows].reverse()) board.arrow(...squaresOf(row.line.pv[0]), row.isRef ? 'best' : 'mistake');
 }
 
+/** The single line's first moves: the side to move's in the best move's colour, the answers in red. */
+function drawLine(board: BoardController, row: Row | undefined): void {
+  board.clearArrows();
+  row?.line.pv.slice(0, LINE_ARROWS).forEach((uci, i) => board.arrow(...squaresOf(uci), i % 2 === 0 ? 'best' : 'threat'));
+}
+
 /**
  * Free analysis from a position: either side can move, ‹ › step through the moves made, and after every
  * change the engine shows its three best lines with arrows, an evaluation bar and a verdict on the last move.
  */
-export function Analysis({ board, fen, userSide, played, closeLabel = COPY.done, frozen = false, docked = false, onClose }: AnalysisProps) {
+export function Analysis({ board, fen, userSide, played, closeLabel = COPY.done, frozen = false, docked = false, single = false, onClose }: AnalysisProps) {
   const [moves, setMoves] = useState<string[]>([]);
   const [cursor, setCursor] = useState(0);
   const [preview, setPreview] = useState<Row | null>(null);
@@ -94,8 +104,10 @@ export function Analysis({ board, fen, userSide, played, closeLabel = COPY.done,
   const before = last?.before ?? null;
   const lineMove: LineMove | undefined = played ? { fen, uci: played } : undefined;
   const ending = endingOf(here);
-  const rows = rowsAt(lookup, here, referenceAt(lookup, here, lineMove));
-  const rowsKey = rows.map((row) => `${row.line.pv[0]} ${row.isRef}`).join();
+  const allRows = rowsAt(lookup, here, referenceAt(lookup, here, lineMove));
+  const rows = single ? allRows.slice(0, 1) : allRows;
+  // The single line's arrows follow its first moves, which can change while its first move stays.
+  const rowsKey = rows.map((row) => `${row.line.pv.slice(0, single ? LINE_ARROWS : 1).join(' ')} ${row.isRef}`).join();
   const bar = barScoreAt(lookup, here);
   const live = !frozen && !released.current;
 
@@ -104,7 +116,7 @@ export function Analysis({ board, fen, userSide, played, closeLabel = COPY.done,
     try {
       for (let next = nextToAnalyse(lookup, here, before, lineMove); next && alive(); ) {
         setStatus(shared.loaded ? 'thinking' : 'loading');
-        const lines = await shared.analyse(next);
+        const lines = await shared.analyse(next, single ? { multiPv: 1 } : {});
         if (!alive()) return;
         cache.current.set(next, lines);
         setLearned((n) => n + 1);
@@ -149,7 +161,9 @@ export function Analysis({ board, fen, userSide, played, closeLabel = COPY.done,
   }, [here, preview, live]);
 
   useEffect(() => {
-    if (live && !preview) drawArrows(board, rows, cursor === 0 ? (played ?? null) : null);
+    if (!live || preview) return;
+    if (single) drawLine(board, rows[0]);
+    else drawArrows(board, rows, cursor === 0 ? (played ?? null) : null);
   }, [here, rowsKey, preview, live]);
 
   useEffect(() => {

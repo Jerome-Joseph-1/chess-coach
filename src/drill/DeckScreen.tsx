@@ -2,6 +2,7 @@ import { Chess } from 'chess.js';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Board } from '../board/Board';
+import { Analysis } from '../engine/Analysis';
 import type { BoardController } from '../board/types';
 import type { Side } from '../content/types';
 import { Notice, Page } from '../course/lesson/Pages';
@@ -126,6 +127,10 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
   // meant for the last card's Next can't land on it.
   const [showable, setShowable] = useState(-1);
   const showTimer = useRef<ReturnType<typeof setTimeout>>();
+  // The position the engine is looking at, while the user analyses; the card waits meanwhile.
+  const [analysing, setAnalysing] = useState<string | null>(null);
+  const answered$ = useRef<Answer | null>(null);
+  answered$.current = answer;
   const done = at >= deals.length;
   const deal = deals[at];
   const card = deal ? cards.get(deal.card)! : null;
@@ -168,6 +173,12 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
     setResults((r) => ({ ...r, missed: r.missed.includes(c.id) ? r.missed : [...r.missed, c.id] }));
   }
 
+  function analyse() {
+    if (!board) return;
+    clearTimeout(timer.current);
+    setAnalysing(board.fen());
+  }
+
   function showMe() {
     if (!board || !card) return;
     board.disableInput();
@@ -180,7 +191,16 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
 
   // Each card: the opponent's move plays in, then the board takes the user's move.
   useEffect(() => {
-    if (!board || !card) return;
+    if (!board || !card || analysing) return;
+    // Back from the engine after answering: the board is as it was; the best move's arrow comes back where it was shown.
+    const shown = answered$.current;
+    if (shown && shown.kind !== 'nudge') {
+      if (shown.kind !== 'right' && shown.kind !== 'learned') {
+        const best = bestMove(card);
+        board.arrow(best.uci.slice(0, 2), best.uci.slice(2, 4), 'best');
+      }
+      return;
+    }
     let current = true;
     const onMove = (uci: string): boolean => {
       const move = card.moves.find((m) => m.uci === uci);
@@ -241,7 +261,7 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
       current = false;
       board.disableInput();
     };
-  }, [board, at, card?.id]);
+  }, [board, at, card?.id, analysing === null]);
 
   useEffect(() => {
     if (answer?.kind === 'learned') later();
@@ -259,22 +279,45 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
   const asks = deals.filter((d) => !d.teach && !d.again);
   const asked = deals.slice(0, at + 1).filter((d) => !d.teach && !d.again).length;
   const sub = deal.teach ? 'New variation' : deal.again ? 'Once more' : `${asked} of ${asks.length}`;
-  const mode = answer || deal.teach ? 'answer' : 'ask';
+  const mode = analysing ? 'analysis' : answer || deal.teach ? 'answer' : 'ask';
   return (
     <Frame title={deckName} sub={sub} mode={mode} size="compact">
       <div class="game-board">
         <Board fen={before(card!)} orientation={side} onReady={setBoard} />
       </div>
       <section class="game-slot">
-        <Sheet
-          label="Coach"
-          innerRef={panel}
-          stage={`${at}:${answer?.kind ?? (deal.teach ? 'teach' : 'ask')}`}
-          fitStage="deck"
-          footer={<Footer answer={answer} teach={!!deal.teach} showable={showable === at} onNext={next} onShow={showMe} />}
-        >
-          <Coach deck={deck} card={card!} teach={!!deal.teach} answer={answer} />
-        </Sheet>
+        {analysing && board ? (
+          <div class="pause-sheet" role="region" aria-label="Analysis">
+            <Analysis
+              board={board}
+              fen={analysing}
+              userSide={side}
+              docked
+              single
+              closeLabel="Back to the card"
+              onClose={() => setAnalysing(null)}
+            />
+          </div>
+        ) : (
+          <Sheet
+            label="Coach"
+            innerRef={panel}
+            stage={`${at}:${answer?.kind ?? (deal.teach ? 'teach' : 'ask')}`}
+            fitStage="deck"
+            footer={
+              <Footer
+                answer={answer}
+                teach={!!deal.teach}
+                showable={showable === at}
+                onNext={next}
+                onShow={showMe}
+                onAnalyse={analyse}
+              />
+            }
+          >
+            <Coach deck={deck} card={card!} teach={!!deal.teach} answer={answer} />
+          </Sheet>
+        )}
       </section>
     </Frame>
   );
@@ -283,15 +326,26 @@ function DeckRun({ opening, deck, side, onAgain }: DeckRunProps) {
 interface FooterProps {
   answer: Answer | null;
   teach: boolean;
-  /** False until the card's position is in, so a tap meant for the last Next never presses "Show me". */
+  /** False until the card's position is in, so a tap meant for the last Next never lands on what replaces it. */
   showable: boolean;
   onNext: () => void;
   onShow: () => void;
+  onAnalyse: () => void;
 }
 
-function Footer({ answer, teach, showable, onNext, onShow }: FooterProps) {
-  if (answer && answer.kind !== 'nudge') return <DockButton look="primary" wide nudge={answer.kind !== 'right'} label="Next" onClick={onNext} />;
-  if (teach || !showable) return null;
+/** Next once answered; before that "Show me" on a card being asked, the engine on a card being taught. */
+function Footer({ answer, teach, showable, onNext, onShow, onAnalyse }: FooterProps) {
+  const engineButton = <DockButton look="quiet" icon="search" label="Analyse" onClick={onAnalyse} />;
+  if (answer && answer.kind !== 'nudge') {
+    return (
+      <div class="dock-row">
+        {engineButton}
+        <DockButton look="primary" wide nudge={answer.kind !== 'right'} label="Next" onClick={onNext} />
+      </div>
+    );
+  }
+  if (!showable) return null;
+  if (teach) return engineButton;
   return <DockButton look="secondary" wide label="Show me" onClick={onShow} />;
 }
 

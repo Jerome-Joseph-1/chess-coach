@@ -101,6 +101,28 @@ test('Show me gives the move away and puts the card back in the deck', async ({ 
   await expect(bubble(page)).toContainText('They played 3...Bc5');
 });
 
+test('the engine shows one line, as arrows, from the card\'s position, and hands the card back', async ({ page }) => {
+  // The engine's first load and one search.
+  test.setTimeout(90_000);
+  await page.goto('./#/deck/italian/move-4');
+  await expect(bubble(page)).toContainText('Against 3...Bc5: 4.c3');
+  await page.getByRole('button', { name: 'Analyse' }).click();
+
+  const analysis = page.getByRole('region', { name: 'Analysis' });
+  await expect(analysis).toBeVisible();
+  await expect(analysis.locator('.analysis-row')).toHaveCount(1, { timeout: 30_000 });
+  const arrows = page.locator('.cm-chessboard .arrow-best, .cm-chessboard .arrow-threat');
+  await expect.poll(() => arrows.count(), { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+  expect(await arrows.count()).toBeLessThanOrEqual(3);
+
+  await page.getByRole('button', { name: 'Back to the card' }).click();
+  await expect(bubble(page)).toContainText('Against 3...Bc5: 4.c3');
+  await tapSquares(page, 'c2', 'c3');
+  await expect(bubble(page)).toContainText('Learned');
+  // Answered: the engine is offered beside Next.
+  await expect(page.getByRole('button', { name: 'Analyse' })).toBeVisible();
+});
+
 test('the openings learnt from decks alone have their own row on the Course tab', async ({ page }) => {
   await page.goto('./#/course');
   await page.getByRole('group', { name: 'More openings' }).getByRole('button', { name: /Najdorf/ }).click();
